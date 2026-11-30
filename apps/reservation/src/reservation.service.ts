@@ -12,6 +12,10 @@ import { type Db, DB } from './db/db.module.js';
 import { reservation, reservationSeat } from './db/schema.js';
 import { EventClient } from './event.client.js';
 import { uniqueViolation } from './common/unique-violation.js';
+import { InboxTx } from '@app/inbox';
+import { BookingFailedReason } from '@app/contracts';
+
+type ReservationStatus = (typeof reservation.$inferSelect)['status'];
 
 type ReservationResponse = {
   id: string;
@@ -173,5 +177,53 @@ export class ReservationService {
       seats: seats,
       totalAmount: seats.reduce((total, s) => total + s.price, 0),
     };
+  }
+
+  async closeReservation(
+    tx: InboxTx,
+    input: {
+      reservationId: string;
+      status: Exclude<ReservationStatus, 'PENDING' | 'CONFIRMED'>;
+      reason: BookingFailedReason;
+      correlationId: string;
+    },
+  ) {
+    const [reservationRow] = await tx
+      .update(reservation)
+      .set({ status: input.status })
+      .where(
+        and(
+          eq(reservation.id, input.reservationId),
+          eq(reservation.status, 'PENDING'),
+        ),
+      )
+      .returning({ id: reservation.id });
+
+    if (!reservationRow) {
+      return;
+    }
+
+    const reservationSeatRows = await tx
+      .update(reservationSeat)
+      .set({ status: input.status })
+      .where(
+        and(
+          eq(reservationSeat.reservationId, reservationRow.id),
+          eq(reservationSeat.status, 'PENDING'),
+        ),
+      )
+      .returning({ eventSeatId: reservationSeat.eventSeatId });
+
+    await this.outbox.add(tx, {
+      correlation_id: input.correlationId,
+      event_type: 'booking.failed',
+      aggregate_type: 'reservation',
+      aggregate_id: input.reservationId,
+      payload: {
+        reason: input.reason,
+        reservation_id: input.reservationId,
+        event_seat_ids: reservationSeatRows.map((s) => s.eventSeatId),
+      },
+    });
   }
 }

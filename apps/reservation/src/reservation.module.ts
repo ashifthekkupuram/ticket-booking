@@ -8,6 +8,7 @@ import { KafkaModule } from '@app/kafka';
 import { InboxModule } from '@app/inbox';
 import { OutboxModule } from '@app/outbox';
 import { EventClient } from './event.client.js';
+import { ReservationConsumerService } from './reservation.consumer.js';
 
 @Module({
   imports: [
@@ -18,6 +19,6 @@ import { EventClient } from './event.client.js';
     InboxModule.forRoot({ db: DB }),
   ],
   controllers: [ReservationController],
-  providers: [ReservationService, EventClient],
+  providers: [ReservationService, EventClient, ReservationConsumerService],
 })
 export class ReservationModule {}

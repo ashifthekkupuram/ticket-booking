@@ -1,10 +1,21 @@
 import { Module } from '@nestjs/common';
-import { TicketController } from './ticket.controller.js';
+import { ConfigModule } from '@nestjs/config';
+
+import { KafkaModule } from '@app/kafka';
+import { InboxModule } from '@app/inbox';
+import { OutboxModule } from '@app/outbox';
 import { TicketService } from './ticket.service.js';
+import { DB, DbModule } from './db/db.module.js';
+import { TicketConsumerService } from './ticket.consumer.js';
 
 @Module({
-  imports: [],
-  controllers: [TicketController],
-  providers: [TicketService],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    DbModule,
+    KafkaModule.forRoot({ clientId: 'ticket-service' }),
+    OutboxModule.forRoot({ db: DB }),
+    InboxModule.forRoot({ db: DB }),
+  ],
+  providers: [TicketService, TicketConsumerService],
 })
 export class TicketModule {}

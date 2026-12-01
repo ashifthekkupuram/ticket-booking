@@ -54,10 +54,7 @@
         "uq_reservation_snapshot_reservation_seat": {
           "name": "uq_reservation_snapshot_reservation_seat",
           "nullsNotDistinct": false,
-          "columns": [
-            "reservation_id",
-            "event_seat_id"
-          ]
+          "columns": ["reservation_id", "event_seat_id"]
         }
       },
       "policies": {},
@@ -314,19 +311,12 @@
     "public.ticket_status": {
       "name": "ticket_status",
       "schema": "public",
-      "values": [
-        "ACTIVE",
-        "CANCELLED"
-      ]
+      "values": ["ACTIVE", "CANCELLED"]
     },
     "public.outbox_event_status": {
       "name": "outbox_event_status",
       "schema": "public",
-      "values": [
-        "PENDING",
-        "PUBLISHED",
-        "FAILED"
-      ]
+      "values": ["PENDING", "PUBLISHED", "FAILED"]
     }
   },
   "schemas": {},

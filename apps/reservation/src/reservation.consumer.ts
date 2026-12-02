@@ -19,19 +19,37 @@ export class ReservationConsumerService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    await this.consumer.subscribe(GROUP_ID, ['payment.failed'], (envelope) =>
-      this.dispatch(envelope),
+    await this.consumer.subscribe(
+      GROUP_ID,
+      ['payment.failed', 'ticket.issued', 'ticket.issuance_failed'],
+      (envelope) => this.dispatch(envelope),
     );
   }
 
   private async dispatch(envelope: AnyEnvelope) {
     switch (envelope.event_type) {
       case 'payment.failed':
-        await this.inbox.handle(envelope, (tx, payload) =>
-          this.reservationService.closeReservation(tx, {
+        await this.inbox.handle(envelope, async (tx, payload) => {
+          await this.reservationService.closeReservation(tx, {
             reservationId: payload.reservation_id,
             status: 'FAILED',
             reason: 'PAYMENT_FAILED',
+            correlationId: envelope.correlation_id,
+          });
+        });
+        return;
+      case 'ticket.issued':
+        await this.inbox.handle(envelope, (tx, payload) =>
+          this.reservationService.confirmReservation(tx, {
+            reservationId: payload.reservation_id,
+            correlationId: envelope.correlation_id,
+          }),
+        );
+        return;
+      case 'ticket.issuance_failed':
+        await this.inbox.handle(envelope, (tx, payload) =>
+          this.reservationService.failAfterTicketIssuance(tx, {
+            reservationId: payload.reservation_id,
             correlationId: envelope.correlation_id,
           }),
         );

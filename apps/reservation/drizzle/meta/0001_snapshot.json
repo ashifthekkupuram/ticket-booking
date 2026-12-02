@@ -86,10 +86,7 @@
         "uq_reservation_user_idempotency": {
           "name": "uq_reservation_user_idempotency",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "idempotency_key"
-          ]
+          "columns": ["user_id", "idempotency_key"]
         }
       },
       "policies": {},
@@ -186,12 +183,8 @@
           "name": "fk_reservation_seat_reservation",
           "tableFrom": "reservation_seat",
           "tableTo": "reservation",
-          "columnsFrom": [
-            "reservation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["reservation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -344,22 +337,12 @@
     "public.reservation_status": {
       "name": "reservation_status",
       "schema": "public",
-      "values": [
-        "PENDING",
-        "CANCELLED",
-        "CONFIRMED",
-        "FAILED",
-        "EXPIRED"
-      ]
+      "values": ["PENDING", "CANCELLED", "CONFIRMED", "FAILED", "EXPIRED"]
     },
     "public.outbox_event_status": {
       "name": "outbox_event_status",
       "schema": "public",
-      "values": [
-        "PENDING",
-        "PUBLISHED",
-        "FAILED"
-      ]
+      "values": ["PENDING", "PUBLISHED", "FAILED"]
     }
   },
   "schemas": {},

@@ -200,7 +200,7 @@ export class ReservationService {
       .returning({ id: reservation.id });
 
     if (!reservationRow) {
-      return;
+      return false;
     }
 
     const reservationSeatRows = await tx
@@ -223,6 +223,94 @@ export class ReservationService {
         reason: input.reason,
         reservation_id: input.reservationId,
         event_seat_ids: reservationSeatRows.map((s) => s.eventSeatId),
+      },
+    });
+
+    return true;
+  }
+
+  async failAfterTicketIssuance(
+    tx: InboxTx,
+    input: { reservationId: string; correlationId: string },
+  ) {
+    const closed = await this.closeReservation(tx, {
+      reservationId: input.reservationId,
+      correlationId: input.correlationId,
+      status: 'FAILED',
+      reason: 'TICKET_ISSUANCE_FAILED',
+    });
+
+    if (closed) return;
+
+    const seats = await tx
+      .select({ eventSeatId: reservationSeat.eventSeatId })
+      .from(reservationSeat)
+      .where(eq(reservationSeat.reservationId, input.reservationId));
+
+    await this.outbox.add(tx, {
+      aggregate_id: input.reservationId,
+      aggregate_type: 'reservation',
+      correlation_id: input.correlationId,
+      event_type: 'booking.failed',
+      payload: {
+        reservation_id: input.reservationId,
+        event_seat_ids: seats.map((s) => s.eventSeatId),
+        reason: 'TICKET_ISSUANCE_FAILED',
+      },
+    });
+  }
+
+  async confirmReservation(
+    tx: InboxTx,
+    input: { reservationId: string; correlationId: string },
+  ) {
+    const [updated] = await tx
+      .update(reservation)
+      .set({ status: 'CONFIRMED' })
+      .where(
+        and(
+          eq(reservation.id, input.reservationId),
+          eq(reservation.status, 'PENDING'),
+        ),
+      )
+      .returning({ id: reservation.id, status: reservation.status });
+
+    if (updated) {
+      await tx
+        .update(reservationSeat)
+        .set({ status: 'CONFIRMED' })
+        .where(
+          and(
+            eq(reservationSeat.reservationId, input.reservationId),
+            eq(reservationSeat.status, 'PENDING'),
+          ),
+        );
+      return;
+    }
+
+    const [current] = await tx
+      .select({ status: reservation.status })
+      .from(reservation)
+      .where(eq(reservation.id, input.reservationId));
+
+    if (!current || current.status === 'CONFIRMED') {
+      return;
+    }
+
+    const seats = await tx
+      .select({ eventSeatId: reservationSeat.eventSeatId })
+      .from(reservationSeat)
+      .where(eq(reservationSeat.reservationId, input.reservationId));
+
+    await this.outbox.add(tx, {
+      aggregate_id: input.reservationId,
+      aggregate_type: 'reservation',
+      correlation_id: input.correlationId,
+      event_type: 'booking.failed',
+      payload: {
+        reservation_id: input.reservationId,
+        event_seat_ids: seats.map((s) => s.eventSeatId),
+        reason: 'PAID_AFTER_EXPIRY',
       },
     });
   }

@@ -63,17 +63,12 @@
         "uq_payment_reservation": {
           "name": "uq_payment_reservation",
           "nullsNotDistinct": false,
-          "columns": [
-            "reservation_id"
-          ]
+          "columns": ["reservation_id"]
         },
         "uq_payment_id_amount": {
           "name": "uq_payment_id_amount",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "amount"
-          ]
+          "columns": ["id", "amount"]
         }
       },
       "policies": {},
@@ -197,12 +192,8 @@
           "name": "fk_payment_attempt_payment",
           "tableFrom": "payment_attempt",
           "tableTo": "payment",
-          "columnsFrom": [
-            "payment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["payment_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -212,10 +203,7 @@
         "uq_payment_attempt_provider": {
           "name": "uq_payment_attempt_provider",
           "nullsNotDistinct": false,
-          "columns": [
-            "provider_name",
-            "provider_id"
-          ]
+          "columns": ["provider_name", "provider_id"]
         }
       },
       "policies": {},
@@ -335,14 +323,8 @@
           "name": "fk_refund_payment_amount",
           "tableFrom": "refund",
           "tableTo": "payment",
-          "columnsFrom": [
-            "payment_id",
-            "amount"
-          ],
-          "columnsTo": [
-            "id",
-            "amount"
-          ],
+          "columnsFrom": ["payment_id", "amount"],
+          "columnsTo": ["id", "amount"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -503,11 +485,7 @@
     "public.payment_attempt_status": {
       "name": "payment_attempt_status",
       "schema": "public",
-      "values": [
-        "PENDING",
-        "SUCCEEDED",
-        "FAILED"
-      ]
+      "values": ["PENDING", "SUCCEEDED", "FAILED"]
     },
     "public.payment_status": {
       "name": "payment_status",
@@ -523,20 +501,12 @@
     "public.refund_status": {
       "name": "refund_status",
       "schema": "public",
-      "values": [
-        "PENDING",
-        "SUCCEEDED",
-        "FAILED"
-      ]
+      "values": ["PENDING", "SUCCEEDED", "FAILED"]
     },
     "public.outbox_event_status": {
       "name": "outbox_event_status",
       "schema": "public",
-      "values": [
-        "PENDING",
-        "PUBLISHED",
-        "FAILED"
-      ]
+      "values": ["PENDING", "PUBLISHED", "FAILED"]
     }
   },
   "schemas": {},

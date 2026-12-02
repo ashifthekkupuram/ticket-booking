@@ -26,7 +26,7 @@ export class PaymentConsumerService implements OnModuleInit {
   async onModuleInit() {
     await this.consumer.subscribe(
       GROUP_ID,
-      ['reservation.created'],
+      ['reservation.created', 'booking.failed'],
       (envelope) => this.dispatch(envelope),
     );
   }
@@ -65,7 +65,13 @@ export class PaymentConsumerService implements OnModuleInit {
         }
         return;
       }
-
+      case 'booking.failed':
+        await this.inbox.handle(envelope, async (tx: InboxTx, payload) =>
+          this.paymentService.handleBookingFailed(tx, {
+            reservationId: payload.reservation_id,
+          }),
+        );
+        return;
       default:
         this.logger.warn(`Ignoring unexpected event ${envelope.event_type}`);
     }

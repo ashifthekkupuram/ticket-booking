@@ -5,7 +5,9 @@ import { ConfigService } from '@nestjs/config';
 import { OutboxService } from '@app/outbox';
 import { type Db, DB } from './db/db.module.js';
 import { ChargeResult } from './fake-payment.provider.js';
-import { payment, paymentAttempt } from './db/schema.js';
+import { payment, paymentAttempt, refund } from './db/schema.js';
+import { InboxTx } from '@app/inbox';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 @Injectable()
 export class PaymentService {
@@ -101,24 +103,41 @@ export class PaymentService {
               eq(paymentAttempt.status, 'PENDING'),
             ),
           )
-          .returning({ id: paymentAttempt.id });
+          .returning({
+            id: paymentAttempt.id,
+            paymentId: paymentAttempt.paymentId,
+          });
 
-        if (!attemptRow) {
-          return;
-        }
+        if (!attemptRow) return;
 
         const [paymentRow] = await tx
           .update(payment)
           .set({ status: 'SUCCEEDED' })
           .where(
             and(
-              eq(payment.reservationId, input.reservationId),
+              eq(payment.id, attemptRow.paymentId),
               eq(payment.status, 'PENDING'),
             ),
           )
           .returning({ id: payment.id });
 
         if (!paymentRow) {
+          const [late] = await tx
+            .update(payment)
+            .set({ status: 'SUCCEEDED' })
+            .where(
+              and(
+                eq(payment.id, attemptRow.paymentId),
+                eq(payment.status, 'FAILED'),
+              ),
+            )
+            .returning({
+              id: payment.id,
+              amount: payment.amount,
+              currency: payment.currency,
+            });
+
+          if (late) await this.createRefund(tx, late);
           return;
         }
 
@@ -136,5 +155,51 @@ export class PaymentService {
         });
       });
     }
+  }
+
+  async handleBookingFailed(tx: InboxTx, input: { reservationId: string }) {
+    const [closed] = await tx
+      .update(payment)
+      .set({ status: 'FAILED' })
+      .where(
+        and(
+          eq(payment.reservationId, input.reservationId),
+          eq(payment.status, 'PENDING'),
+        ),
+      )
+      .returning({ id: payment.id });
+
+    if (closed) return;
+
+    const [paid] = await tx
+      .select({
+        id: payment.id,
+        amount: payment.amount,
+        currency: payment.currency,
+      })
+      .from(payment)
+      .where(
+        and(
+          eq(payment.reservationId, input.reservationId),
+          eq(payment.status, 'SUCCEEDED'),
+        ),
+      );
+
+    if (paid) await this.createRefund(tx, paid);
+  }
+
+  private async createRefund(
+    tx: Pick<NodePgDatabase<any>, 'insert'>,
+    input: { id: string; amount: number; currency: string },
+  ) {
+    await tx
+      .insert(refund)
+      .values({
+        paymentId: input.id,
+        amount: input.amount,
+        currency: input.currency,
+        requestedAt: new Date(),
+      })
+      .onConflictDoNothing();
   }
 }

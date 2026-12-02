@@ -17,10 +17,15 @@ export type ChargeResult =
       reason: string;
     };
 
+export type RefundResult =
+  | { outcome: 'SUCCEEDED'; providerRefundId: string }
+  | { outcome: 'FAILED'; reason: string };
+
 @Injectable()
 export class FakePaymentProvider {
   readonly name = 'fake';
   private readonly charges = new Map<string, ChargeResult>();
+  private readonly refunds = new Map<string, RefundResult>();
 
   constructor(private readonly config: ConfigService) {}
 
@@ -53,5 +58,24 @@ export class FakePaymentProvider {
 
   getCharge(idempotencyKey: string): ChargeResult | undefined {
     return this.charges.get(idempotencyKey);
+  }
+
+  async refund(input: {
+    idempotencyKey: string;
+    amount: number;
+    currency: string;
+  }): Promise<RefundResult> {
+    const existing = this.refunds.get(input.idempotencyKey);
+    if (existing) return existing;
+
+    const mode = process.env.FAKE_REFUND_OUTCOME ?? 'success';
+    const ok = mode === 'success' || (mode === 'random' && Math.random() < 0.8);
+
+    const result: RefundResult = ok
+      ? { outcome: 'SUCCEEDED', providerRefundId: `fake_re_${randomUUID()}` }
+      : { outcome: 'FAILED', reason: 'FAKE_REFUND_DECLINED' };
+
+    this.refunds.set(input.idempotencyKey, result);
+    return result;
   }
 }

@@ -8,6 +8,7 @@ import { PaymentService } from './payment.service.js';
 import { DB, DbModule } from './db/db.module.js';
 import { PaymentConsumerService } from './payment.consumer.js';
 import { FakePaymentProvider } from './fake-payment.provider.js';
+import { RefundWorkerService } from './refund-worker.service.js';
 
 @Module({
   imports: [
@@ -17,6 +18,11 @@ import { FakePaymentProvider } from './fake-payment.provider.js';
     OutboxModule.forRoot({ db: DB }),
     InboxModule.forRoot({ db: DB }),
   ],
-  providers: [PaymentService, PaymentConsumerService, FakePaymentProvider],
+  providers: [
+    PaymentService,
+    PaymentConsumerService,
+    FakePaymentProvider,
+    RefundWorkerService,
+  ],
 })
 export class PaymentModule {}

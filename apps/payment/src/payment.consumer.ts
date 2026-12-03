@@ -7,7 +7,6 @@ import {
   type AnyEnvelope,
 } from '@app/contracts';
 import { payment, paymentAttempt } from './db/schema.js';
-import { FakePaymentProvider } from './fake-payment.provider.js';
 import { PaymentService } from './payment.service.js';
 
 const GROUP_ID = 'payment-service';
@@ -20,7 +19,6 @@ export class PaymentConsumerService implements OnModuleInit {
     private readonly consumer: KafkaConsumerService,
     private readonly inbox: InboxService,
     private readonly paymentService: PaymentService,
-    private readonly provider: FakePaymentProvider,
   ) {}
 
   async onModuleInit() {
@@ -34,35 +32,9 @@ export class PaymentConsumerService implements OnModuleInit {
   private async dispatch(envelope: AnyEnvelope) {
     switch (envelope.event_type) {
       case 'reservation.created': {
-        let attemptId = undefined as string | undefined;
-        const processed = await this.inbox.handle(
-          envelope,
-          async (tx, payload) => {
-            attemptId = await this.createPayment(tx, payload);
-          },
-        );
-        if (processed && attemptId) {
-          try {
-            const result = await this.provider.charge({
-              idempotencyKey: attemptId,
-              amount: envelope.payload.total_amount,
-              currency: envelope.payload.currency,
-            });
-            await this.paymentService.applyChargeResult({
-              amount: envelope.payload.total_amount,
-              attemptId,
-              correlationId: envelope.correlation_id,
-              currency: envelope.payload.currency,
-              reservationId: envelope.payload.reservation_id,
-              result,
-            });
-          } catch (error) {
-            this.logger.error(
-              `Post-commit processing failed for attempt ${attemptId}`,
-              error instanceof Error ? error.stack : String(error),
-            );
-          }
-        }
+        await this.inbox.handle(envelope, async (tx, payload) => {
+          await this.createPayment(tx, payload, envelope.correlation_id);
+        });
         return;
       }
       case 'booking.failed':
@@ -80,6 +52,7 @@ export class PaymentConsumerService implements OnModuleInit {
   private async createPayment(
     tx: InboxTx,
     payload: ReservationCreatedPayload,
+    correlationId: string,
   ): Promise<string | undefined> {
     const expiryTime = Date.parse(payload.expires_at);
 
@@ -104,11 +77,8 @@ export class PaymentConsumerService implements OnModuleInit {
       return;
     }
 
-    const [attempt] = await tx
+    await tx
       .insert(paymentAttempt)
-      .values({ paymentId: row.id })
-      .returning({ id: paymentAttempt.id });
-
-    return attempt.id;
+      .values({ paymentId: row.id, correlationId });
   }
 }

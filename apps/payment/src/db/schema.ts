@@ -66,6 +66,7 @@ export const paymentAttempt = pgTable(
     paymentId: uuid('payment_id').notNull(),
     providerName: varchar('provider_name', { length: 50 }),
     providerId: text('provider_id'),
+    correlationId: uuid('correlation_id'),
     status: paymentAttemptStatus('status').default('PENDING').notNull(),
     failedReason: text('failed_reason'),
     ...timestamps,

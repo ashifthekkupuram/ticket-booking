@@ -9,6 +9,7 @@ import { DB, DbModule } from './db/db.module.js';
 import { PaymentConsumerService } from './payment.consumer.js';
 import { FakePaymentProvider } from './fake-payment.provider.js';
 import { RefundWorkerService } from './refund-worker.service.js';
+import { ChargeWorkerService } from './charge-worker.service.js';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { RefundWorkerService } from './refund-worker.service.js';
     PaymentConsumerService,
     FakePaymentProvider,
     RefundWorkerService,
+    ChargeWorkerService,
   ],
 })
 export class PaymentModule {}

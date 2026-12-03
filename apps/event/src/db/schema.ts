@@ -88,6 +88,7 @@ export const eventSeat = pgTable(
     eventId: uuid('event_id').notNull(),
     seatId: uuid('seat_id').notNull(),
     venueId: uuid('venue_id').notNull(),
+    heldByReservationId: uuid('held_by_reservation_id'),
     price: integer('price').notNull(),
     status: eventSeatStatus('status').default('AVAILABLE').notNull(),
     ...timestamps,

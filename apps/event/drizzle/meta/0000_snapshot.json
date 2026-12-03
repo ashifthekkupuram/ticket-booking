@@ -82,12 +82,8 @@
           "name": "event_venue_id_venue_id_fk",
           "tableFrom": "event",
           "tableTo": "venue",
-          "columnsFrom": [
-            "venue_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["venue_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -97,10 +93,7 @@
         "uq_event_id_venue": {
           "name": "uq_event_id_venue",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "venue_id"
-          ]
+          "columns": ["id", "venue_id"]
         }
       },
       "policies": {},
@@ -176,14 +169,8 @@
           "name": "fk_event_seat_event_venue",
           "tableFrom": "event_seat",
           "tableTo": "event",
-          "columnsFrom": [
-            "event_id",
-            "venue_id"
-          ],
-          "columnsTo": [
-            "id",
-            "venue_id"
-          ],
+          "columnsFrom": ["event_id", "venue_id"],
+          "columnsTo": ["id", "venue_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -191,14 +178,8 @@
           "name": "fk_event_seat_seat_venue",
           "tableFrom": "event_seat",
           "tableTo": "seat",
-          "columnsFrom": [
-            "seat_id",
-            "venue_id"
-          ],
-          "columnsTo": [
-            "id",
-            "venue_id"
-          ],
+          "columnsFrom": ["seat_id", "venue_id"],
+          "columnsTo": ["id", "venue_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -208,10 +189,7 @@
         "uq_event_seat_per_event": {
           "name": "uq_event_seat_per_event",
           "nullsNotDistinct": false,
-          "columns": [
-            "event_id",
-            "seat_id"
-          ]
+          "columns": ["event_id", "seat_id"]
         }
       },
       "policies": {},
@@ -311,12 +289,8 @@
           "name": "seat_venue_id_venue_id_fk",
           "tableFrom": "seat",
           "tableTo": "venue",
-          "columnsFrom": [
-            "venue_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["venue_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -326,20 +300,12 @@
         "uq_seat_position": {
           "name": "uq_seat_position",
           "nullsNotDistinct": false,
-          "columns": [
-            "venue_id",
-            "section",
-            "row",
-            "seat_number"
-          ]
+          "columns": ["venue_id", "section", "row", "seat_number"]
         },
         "uq_seat_id_venue": {
           "name": "uq_seat_id_venue",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "venue_id"
-          ]
+          "columns": ["id", "venue_id"]
         }
       },
       "policies": {},
@@ -391,11 +357,7 @@
     "public.event_seat_status": {
       "name": "event_seat_status",
       "schema": "public",
-      "values": [
-        "AVAILABLE",
-        "HELD",
-        "BOOKED"
-      ]
+      "values": ["AVAILABLE", "HELD", "BOOKED"]
     }
   },
   "schemas": {},

@@ -1,0 +1,1 @@
+ALTER TABLE "event_seat" ADD COLUMN "held_by_reservation_id" uuid;

@@ -9,8 +9,13 @@ import { InboxModule } from '@app/inbox';
 import { EventConsumerService } from './event.consumer.js';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), DbModule, KafkaModule.forRoot({ clientId: 'event-service' }), InboxModule.forRoot({ db: DB })],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    DbModule,
+    KafkaModule.forRoot({ clientId: 'event-service' }),
+    InboxModule.forRoot({ db: DB }),
+  ],
   controllers: [EventController, EventSeatController],
   providers: [EventService, EventConsumerService],
 })
-export class EventModule { }
+export class EventModule {}

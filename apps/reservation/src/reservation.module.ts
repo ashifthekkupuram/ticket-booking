@@ -9,6 +9,7 @@ import { InboxModule } from '@app/inbox';
 import { OutboxModule } from '@app/outbox';
 import { EventClient } from './event.client.js';
 import { ReservationConsumerService } from './reservation.consumer.js';
+import { ExpirySweepService } from './expiry-sweep.service.js';
 
 @Module({
   imports: [
@@ -19,6 +20,11 @@ import { ReservationConsumerService } from './reservation.consumer.js';
     InboxModule.forRoot({ db: DB }),
   ],
   controllers: [ReservationController],
-  providers: [ReservationService, EventClient, ReservationConsumerService],
+  providers: [
+    ReservationService,
+    EventClient,
+    ReservationConsumerService,
+    ExpirySweepService,
+  ],
 })
 export class ReservationModule {}

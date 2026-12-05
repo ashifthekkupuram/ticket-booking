@@ -3,8 +3,9 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { OutboxService } from '@app/outbox';
 import { ConfigService } from '@nestjs/config';
@@ -14,6 +15,7 @@ import { EventClient } from './event.client.js';
 import { uniqueViolation } from './common/unique-violation.js';
 import { InboxTx } from '@app/inbox';
 import { BookingFailedReason } from '@app/contracts';
+import { RESERVATIONS_PAGE_SIZE } from './common/constants.js';
 
 type ReservationStatus = (typeof reservation.$inferSelect)['status'];
 
@@ -24,6 +26,14 @@ type ReservationResponse = {
   totalAmount: number;
   currency: string;
   seats: { eventSeatId: string; price: number }[];
+};
+
+const reservationColumns = {
+  id: reservation.id,
+  eventId: reservation.eventId,
+  status: reservation.status,
+  expiresAt: reservation.expiresAt,
+  createdAt: reservation.createdAt,
 };
 
 @Injectable()
@@ -313,5 +323,132 @@ export class ReservationService {
         reason: 'PAID_AFTER_EXPIRY',
       },
     });
+  }
+
+  private toResponse(
+    row: {
+      id: string;
+      eventId: string;
+      status: ReservationStatus;
+      expiresAt: Date;
+      createdAt: Date;
+    },
+    seats: { eventSeatId: string; price: number }[],
+  ) {
+    return {
+      id: row.id,
+      event_id: row.eventId,
+      status: row.status,
+      currency: this.config.getOrThrow<string>('CURRENCY'),
+      total_amount: seats.reduce((sum, s) => sum + s.price, 0),
+      expires_at: row.expiresAt.toISOString(),
+      created_at: row.createdAt.toISOString(),
+      seats: seats.map((s) => ({
+        event_seat_id: s.eventSeatId,
+        price: s.price,
+      })),
+    };
+  }
+
+  async listReservations(userId: string, page: number = 1) {
+    const offset = RESERVATIONS_PAGE_SIZE * (page - 1);
+
+    const conditions = eq(reservation.userId, userId);
+
+    const rows = await this.db
+      .select({
+        id: reservation.id,
+        eventId: reservation.eventId,
+        status: reservation.status,
+        expiresAt: reservation.expiresAt,
+        createdAt: reservation.createdAt,
+      })
+      .from(reservation)
+      .where(conditions)
+      .orderBy(desc(reservation.createdAt), desc(reservation.id))
+      .offset(offset)
+      .limit(RESERVATIONS_PAGE_SIZE);
+
+    const totalReservations = await this.db.$count(reservation, conditions);
+
+    const hasMore = offset + rows.length < totalReservations;
+
+    const seatRows = rows.length
+      ? await this.db
+          .select({
+            reservationId: reservationSeat.reservationId,
+            eventSeatId: reservationSeat.eventSeatId,
+            price: reservationSeat.price,
+          })
+          .from(reservationSeat)
+          .where(
+            inArray(
+              reservationSeat.reservationId,
+              rows.map((r) => r.id),
+            ),
+          )
+      : [];
+
+    const seatsByReservation = new Map<string, typeof seatRows>();
+    for (const seat of seatRows) {
+      const list = seatsByReservation.get(seat.reservationId) ?? [];
+      list.push(seat);
+      seatsByReservation.set(seat.reservationId, list);
+    }
+
+    return {
+      reservations: rows.map((r) =>
+        this.toResponse(r, seatsByReservation.get(r.id) ?? []),
+      ),
+      hasMore,
+    };
+  }
+
+  async getReservation(userId: string, id: string) {
+    const [row] = await this.db
+      .select(reservationColumns)
+      .from(reservation)
+      .where(and(eq(reservation.id, id), eq(reservation.userId, userId)));
+
+    if (!row) throw new NotFoundException('Reservation not found');
+
+    const seats = await this.db
+      .select({
+        eventSeatId: reservationSeat.eventSeatId,
+        price: reservationSeat.price,
+      })
+      .from(reservationSeat)
+      .where(eq(reservationSeat.reservationId, id));
+
+    return this.toResponse(row, seats);
+  }
+
+  async cancelReservation(userId: string, id: string, correlationId: string) {
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ status: reservation.status })
+        .from(reservation)
+        .where(and(eq(reservation.id, id), eq(reservation.userId, userId)));
+
+      if (!row) throw new NotFoundException('Reservation not found');
+      if (row.status === 'CANCELLED') return;
+      if (row.status !== 'PENDING') {
+        throw new ConflictException(
+          `Reservation is ${row.status} and cannot be cancelled`,
+        );
+      }
+
+      const closed = await this.closeReservation(tx, {
+        reservationId: id,
+        status: 'CANCELLED',
+        reason: 'CANCELLED',
+        correlationId,
+      });
+
+      if (!closed)
+        throw new ConflictException('Reservation changed, try again');
+    });
+
+    return this.getReservation(userId, id);
   }
 }

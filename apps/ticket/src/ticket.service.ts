@@ -1,11 +1,22 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 
 import { type InboxTx } from '@app/inbox';
 import { OutboxService } from '@app/outbox';
 import { type ReservationCreatedSeat } from '@app/contracts';
 import { reservationSnapshot, ticket } from './db/schema.js';
+import { TICKETS_PAGE_SIZE } from './common/constants.js';
+import { type Db, DB } from './db/db.module.js';
+
+const ticketColumns = {
+  id: ticket.id,
+  reservationId: ticket.reservationId,
+  eventId: ticket.eventId,
+  eventSeatId: ticket.eventSeatId,
+  status: ticket.status,
+  issuedAt: ticket.createdAt,
+};
 
 @Injectable()
 export class TicketService {
@@ -14,10 +25,45 @@ export class TicketService {
   constructor(
     private readonly outbox: OutboxService,
     private readonly config: ConfigService,
+    @Inject(DB) private readonly db: Db,
   ) {
     this.snapshotWaitSeconds = Number(
       this.config.get('TICKET_SNAPSHOT_WAIT_SECONDS') ?? 60,
     );
+  }
+
+  async listTickets(userId: string, page: number = 1, reservationId?: string) {
+    const offset = TICKETS_PAGE_SIZE * (page - 1);
+
+    const conditions = and(
+      eq(ticket.userId, userId),
+      reservationId ? eq(ticket.reservationId, reservationId) : undefined,
+    );
+
+    const rows = await this.db
+      .select(ticketColumns)
+      .from(ticket)
+      .where(conditions)
+      .orderBy(desc(ticket.createdAt), desc(ticket.id))
+      .offset(offset)
+      .limit(TICKETS_PAGE_SIZE);
+
+    const totalTickets = await this.db.$count(ticket, conditions);
+
+    const hasMore = offset + rows.length < totalTickets;
+
+    return { tickets: rows, hasMore };
+  }
+
+  async getTicket(userId: string, id: string) {
+    const [row] = await this.db
+      .select(ticketColumns)
+      .from(ticket)
+      .where(and(eq(ticket.id, id), eq(ticket.userId, userId)));
+
+    if (!row) throw new NotFoundException('Ticket not found');
+
+    return row;
   }
 
   async createReservationSnapshots(

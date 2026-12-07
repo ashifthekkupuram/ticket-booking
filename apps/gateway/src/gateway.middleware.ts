@@ -1,6 +1,10 @@
 import 'dotenv/config';
 import type { Request, Response, NextFunction } from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
+import { randomUUID } from 'node:crypto';
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const url = (portVar: string, fallback: number) =>
   `http://localhost:${process.env[portVar] ?? fallback}`;
@@ -62,6 +66,14 @@ export async function gatewayMiddleware(
 ) {
   delete req.headers['x-user-id'];
   delete req.headers['x-user-role'];
+
+  const incoming = req.headers['x-correlation-id'];
+  const correlationId =
+    typeof incoming === 'string' && UUID_RE.test(incoming)
+      ? incoming
+      : randomUUID();
+  req.headers['x-correlation-id'] = correlationId;
+  res.setHeader('x-correlation-id', correlationId);
 
   const route = routes.find(
     (r) => req.path === r.prefix || req.path.startsWith(`${r.prefix}/`),

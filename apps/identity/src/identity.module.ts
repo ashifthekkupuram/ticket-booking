@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
-import { IdentityController } from './identity.controller.js';
-import { IdentityService } from './identity.service.js';
+import { AuthModule } from '@thallesp/nestjs-better-auth';
+
+import { auth } from './auth.js';
 
 @Module({
-  imports: [],
-  controllers: [IdentityController],
-  providers: [IdentityService],
+  imports: [AuthModule.forRoot({ auth })],
+  controllers: [],
+  providers: [],
 })
 export class IdentityModule {}

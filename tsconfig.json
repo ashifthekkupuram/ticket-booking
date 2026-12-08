@@ -17,16 +17,41 @@
     "skipLibCheck": true,
     "strict": true,
     "strictPropertyInitialization": false,
-    "types": ["vitest/globals", "node"],
+    "types": [
+      "vitest/globals",
+      "node"
+    ],
     "paths": {
-      "@app/contracts": ["./libs/contracts/src/index.ts"],
-      "@app/contracts/*": ["./libs/contracts/src/*"],
-      "@app/inbox": ["./libs/inbox/src/index.ts"],
-      "@app/inbox/*": ["./libs/inbox/src/*"],
-      "@app/kafka": ["./libs/kafka/src/index.ts"],
-      "@app/kafka/*": ["./libs/kafka/src/*"],
-      "@app/outbox": ["./libs/outbox/src/index.ts"],
-      "@app/outbox/*": ["./libs/outbox/src/*"]
+      "@app/contracts": [
+        "./libs/contracts/src/index.ts"
+      ],
+      "@app/contracts/*": [
+        "./libs/contracts/src/*"
+      ],
+      "@app/http": [
+        "./libs/http/src/index.ts"
+      ],
+      "@app/http/*": [
+        "./libs/http/src/*"
+      ],
+      "@app/inbox": [
+        "./libs/inbox/src/index.ts"
+      ],
+      "@app/inbox/*": [
+        "./libs/inbox/src/*"
+      ],
+      "@app/kafka": [
+        "./libs/kafka/src/index.ts"
+      ],
+      "@app/kafka/*": [
+        "./libs/kafka/src/*"
+      ],
+      "@app/outbox": [
+        "./libs/outbox/src/index.ts"
+      ],
+      "@app/outbox/*": [
+        "./libs/outbox/src/*"
+      ]
     }
   },
   "files": [],

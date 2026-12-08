@@ -37,6 +37,15 @@
         "tsConfigPath": "apps/gateway/tsconfig.app.json"
       }
     },
+    "http": {
+      "type": "library",
+      "root": "libs/http",
+      "entryFile": "index",
+      "sourceRoot": "libs/http/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/http/tsconfig.lib.json"
+      }
+    },
     "identity": {
       "type": "application",
       "root": "apps/identity",

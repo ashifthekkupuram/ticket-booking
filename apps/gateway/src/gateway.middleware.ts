@@ -2,6 +2,10 @@ import 'dotenv/config';
 import type { Request, Response, NextFunction } from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { randomUUID } from 'node:crypto';
+import { Logger } from '@nestjs/common';
+import { buildError } from '@app/http';
+
+const logger = new Logger('Proxy');
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -15,7 +19,33 @@ const RESERVATION = url('RESERVATION_PORT', 3003);
 const TICKET = url('TICKET_PORT', 3005);
 
 const proxyTo = (target: string) =>
-  createProxyMiddleware({ target, changeOrigin: false, xfwd: true });
+  createProxyMiddleware({
+    target,
+    changeOrigin: false,
+    xfwd: true,
+    on: {
+      error: (err, req, res) => {
+        const code = (err as NodeJS.ErrnoException).code;
+
+        const status =
+          code === 'ECONNREFUSED' ? 503 : code === 'ETIMEDOUT' ? 504 : 502;
+        logger.error(
+          `${req.method} ${req.url} -> ${target}: ${code ?? err.message}`,
+        );
+
+        if (!('writeHead' in res) || res.headersSent) return;
+        const id = res.getHeader('x-correlation-id');
+        res.writeHead(status, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify(
+            buildError(status, 'Upstream service unavailable', {
+              correlationId: typeof id === 'string' ? id : undefined,
+            }),
+          ),
+        );
+      },
+    },
+  });
 
 interface Route {
   prefix: string;
@@ -90,11 +120,11 @@ export async function gatewayMiddleware(
     } catch {
       res
         .status(502)
-        .json({ statusCode: 502, message: 'Auth service unavailable' });
+        .json(buildError(502, 'Auth service unavailable', { correlationId }));
       return;
     }
     if (!user) {
-      res.status(401).json({ statusCode: 401, message: 'Unauthorized' });
+      res.status(401).json(buildError(401, 'Unauthorized', { correlationId }));
       return;
     }
     req.headers['x-user-id'] = user.id;
